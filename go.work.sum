@@ -1,2 +1,2 @@
 cloud.google.com/go/compute/metadata v0.3.0/go.mod h1:zFmK7XCadkQkj6TtorcaGlCW1hT1fIilQDwofLpJ20k=
-github.com/monobilisim/system-management-skills/core v0.1.0/go.mod h1:bOCPigFL7N/VdXGW7PKlmVU8cux8f4mD8tXnclfnnOo=
+github.com/monobilisim/system-management-skills/core v0.1.1/go.mod h1:bOCPigFL7N/VdXGW7PKlmVU8cux8f4mD8tXnclfnnOo=
