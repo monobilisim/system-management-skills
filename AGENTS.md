@@ -63,8 +63,9 @@ Some categories carry skills copied unchanged from an Apache-2.0 upstream (`zabb
   changes or deletes goes to `<category>/skills-write/`.
 - `skills/` ships with both variants. `skills-write/` ships with the full variant only.
 - Keep upstream's `LICENSE-APACHE` and `NOTICE` in the category folder, unchanged.
-- Our Go servers reimplement the tool names and shapes the copied skills use. Never copy code from
-  an upstream server whose licence does not allow it (initMAX's Zabbix server is AGPL-3.0).
+- Copy skills only, never code, from any source. Our Go servers are written from scratch: they
+  reimplement the tool names and shapes the copied skills use, from the skills and the vendor's
+  API docs.
 
 ## Secrets: never read by any agent
 
