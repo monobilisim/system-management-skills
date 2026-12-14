@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/google/jsonschema-go v0.4.3
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	github.com/monobilisim/system-management-skills/core v0.0.0
+	github.com/monobilisim/system-management-skills/core v0.1.0
 	go.yaml.in/yaml/v3 v3.0.6
 )
 
@@ -19,5 +19,3 @@ require (
 	golang.org/x/sys v0.41.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 )
-
-replace github.com/monobilisim/system-management-skills/core => ../core

@@ -400,8 +400,8 @@ doctor                                 installed, outdated, MCP entries, provena
   `lint-skills`, justfile with `dist`, `release.yml`, `push.yml`. Write confirmation uses MCP multi round-trip input
   requests (SDK falls back to elicitation for older clients), state signed and bound to the exact
   arguments, 5 minutes.
-- Open: `marketplace.json` and plugin files; a first real release needs `core` tagged (the category
-  `go.mod` drops `replace`).
+- Done: `core/v0.1.0` tagged; `zabbix/go.mod` requires it, no `replace`.
+- Open: `marketplace.json` and plugin files.
 - Done when: a pushed test tag gives a signed GitHub release.
 
 ### P1: API family: checkpoint, microsoft-graph
