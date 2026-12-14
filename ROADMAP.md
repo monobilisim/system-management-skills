@@ -439,12 +439,13 @@ doctor                                 installed, outdated, MCP entries, provena
 ### P2b: npm distribution (with `zabbix/v0.1.0`)
 
 - Reserve on npmjs.com first: org `system-management-skills` and unscoped `system-management-skills`.
-- Done: `npm/` launcher and installers (Claude Code), `pack.mjs`, `just test-npm`, `just pack-npm`,
-  `just pack-installer`, npm steps in `.github/workflows/release.yml`. Pack checked against a fake release with
-  `npm pack --dry-run`.
-- Open: reserve the npm names; pin the workflows' actions to commit SHAs; npm trusted publishing is set per package on npmjs.com, so check whether a new
-  package's first version must be published by an org member (2FA) before CI can publish it;
-  Codex, Copilot and Gemini CLI; check with the first real release that GitHub serves
+- Done: `npm/` launcher and installers (Claude Code), `pack.mjs`, `just test-npm`,
+  `just pack-npm`, `just pack-installer`, npm steps in `.github/workflows/release.yml`. Pack
+  checked against a fake release with `npm pack --dry-run`. Workflow actions pinned to commit SHAs
+  (checkout v7.0.1, mise-action v5.6.1, cosign-installer v4.1.4).
+- Open: reserve the npm names; npm trusted publishing is set per package on npmjs.com, so check
+  whether a new package's first version must be published by an org member (2FA) before CI can
+  publish it; Codex, Copilot and Gemini CLI; check with the first real release that GitHub serves
   `releases/download/<category>%2Fv<version>/<asset>` (tag `/` sent as `%2F`).
 - Launcher tests: hash mismatch starts nothing; a `-ro` launcher refuses a full asset name and a
   skills zip with `skills-write/`; cached release not downloaded again; no fallback to an older

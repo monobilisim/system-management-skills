@@ -6,7 +6,7 @@
 #                      @system-management-skills/ro published to npm
 # core/vX.Y.Z tags the Go module only: no release.
 # No secret in this repository: cosign and npm use this workflow's GitHub OIDC identity.
-# Before the first run: pin every action to a commit SHA; set npm trusted publishing to this
+# Actions are pinned to commit SHAs. Before the first run: set npm trusted publishing to this
 # workflow for each package.
 name: release
 
@@ -29,7 +29,7 @@ jobs:
       name: ${{ steps.tag.outputs.name }}
       version: ${{ steps.tag.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: tag
@@ -58,9 +58,9 @@ jobs:
       IDENTITY: ${{ github.server_url }}/${{ github.repository }}/.github/workflows/release.yml@${{ github.ref }}
       ISSUER: https://token.actions.githubusercontent.com
     steps:
-      - uses: actions/checkout@v5
-      - uses: jdx/mise-action@v2
-      - uses: sigstore/cosign-installer@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: GitHub release
         run: |
           out="dist/$C/v$V"
@@ -95,8 +95,8 @@ jobs:
       TAG: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: jdx/mise-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
       - run: just test-npm
       - run: node npm/pack.mjs installer "$V"
       - name: GitHub release
