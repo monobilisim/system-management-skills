@@ -98,7 +98,8 @@ dist category version:
         zip -qr "$out/$c-skills_$v.zip" "$c/skills" "${legal[@]}"
     fi
     (cd "$c" && go run {{cyclonedx}} app -json -main "cmd/$c-ro" -output "../$out/$c-ro_${v}.sbom.json")
-    (cd "$c" && go run {{cyclonedx}} app -json -main "cmd/$c" -output "../$out/${c}_${v}.sbom.json")
+    # cyclonedx-gomod has no -tags flag: it reads build tags from GOFLAGS. The -ro SBOM above stays untagged.
+    (cd "$c" && GOFLAGS=-tags=dcwrite go run {{cyclonedx}} app -json -main "cmd/$c" -output "../$out/${c}_${v}.sbom.json")
     (cd "$out" && sha256sum -- * > SHA256SUMS)
     echo "release files of $c v$v in $out; to release, push the tag: git tag $c/v$v && git push origin $c/v$v"
 
