@@ -43,8 +43,23 @@ tool to call.
 Zabbix 5.4 to 8.0: API tokens came with 5.4. Zabbix 6.4 and later get the token in the
 `Authorization` header, 5.4 to 6.2 in the request body.
 
-Status: 52 read tools. Missing: `graph_render` (6 skills) and `report_generate` (4 skills, which
-already handle its absence).
+Status: `zabbix-ro` 54 read tools, `zabbix` the same plus 25 write tools. Every tool the 46 skills
+call exists.
+
+- Write tools (`zabbix` only): one Zabbix API method each (`host_update` is `host.update`).
+  Create, update and mass calls take one `params` object; delete calls take `ids`. Each asks for
+  confirmation first; the question shows the parameters with secrets removed (a `user_create`
+  password is never shown or logged).
+- `read_only = true` under `[zabbix.<name>]`: the full variant refuses every write on that server
+  ("Server '<name>' is configured as read-only").
+- `graph_render`: PNG of a graph through the web frontend (`chart2.php`). Needs
+  `frontend_username` and `frontend_password_file` (mode 0600) under `[zabbix.<name>]`; one login
+  per process, again when the session expires. The password and session cookie never reach the
+  agent. Only `output: "image"`: no chart links.
+- `report_generate`: PDF of one host group (`availability`, `capacity_host`, `capacity_network`,
+  `backup`), made on the server, kept in memory for one hour as the MCP resource
+  `zabbix://reports/<id>.pdf`. No download link, no file on disk, no e-mail: `save_to_file` and
+  `email_to` are refused. A read tool in both variants: it changes nothing in Zabbix.
 
 ## Install and run
 

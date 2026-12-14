@@ -442,7 +442,7 @@ func (d *Deps) hostgroupOverview(ctx context.Context, req *mcp.CallToolRequest, 
 		return nil, err
 	}
 	if len(groups) == 0 {
-		return nil, fmt.Errorf("No host group matched %q. Look it up with hostgroup_get and search: {\"name\": \"<fragment>\"}, then repeat with the exact name", in.Group)
+		return nil, refuse("No host group matched %q. Look it up with hostgroup_get and search: {\"name\": \"<fragment>\"}, then repeat with the exact name", in.Group)
 	}
 	g := groups[0]
 	ids := []string{g.GroupID}
@@ -613,7 +613,7 @@ func (d *Deps) hostStatus(ctx context.Context, req *mcp.CallToolRequest, in host
 		return nil, err
 	}
 	if len(found) == 0 {
-		return nil, fmt.Errorf("No host matched the query. Look the host up by its visible name with host_get (search: {\"name\": \"<fragment>\"}) and repeat with host_id")
+		return nil, refuse("No host matched the query. Look the host up by its visible name with host_get (search: {\"name\": \"<fragment>\"}) and repeat with host_id")
 	}
 	h := found[0]
 	status := "enabled"

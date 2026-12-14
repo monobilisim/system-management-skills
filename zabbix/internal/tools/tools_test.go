@@ -24,18 +24,47 @@ type fakeZabbix struct {
 	methods map[string]func(params map[string]any) any
 	errors  map[string]*api.Error
 
+	// Web frontend: login with user and pass, chart2.php answers png.
+	user, pass string
+	png        []byte
+	logins     int
+
 	mu    sync.Mutex
 	calls []call
 }
 
 type call struct {
 	Method string
+	Raw    json.RawMessage
 	Params map[string]any
 	Auth   string
 	Header string
 }
 
 func (f *fakeZabbix) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case strings.HasSuffix(r.URL.Path, "/index.php"):
+		_ = r.ParseForm()
+		if f.user != "" && r.Form.Get("name") == f.user && r.Form.Get("password") == f.pass {
+			f.mu.Lock()
+			f.logins++
+			f.mu.Unlock()
+			http.SetCookie(w, &http.Cookie{Name: "zbx_session", Value: "s1", Path: "/"})
+			w.Header().Set("Location", "zabbix.php?action=dashboard.view")
+			w.WriteHeader(http.StatusFound)
+			return
+		}
+		_, _ = w.Write([]byte("<html>login</html>"))
+		return
+	case strings.HasSuffix(r.URL.Path, "/chart2.php"):
+		if ck, err := r.Cookie("zbx_session"); err != nil || ck.Value != "s1" || r.URL.Query().Get("graphid") != "42" {
+			_, _ = w.Write([]byte("<html>login</html>"))
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(f.png)
+		return
+	}
 	var req struct {
 		Method string          `json:"method"`
 		Params json.RawMessage `json:"params"`
@@ -49,7 +78,7 @@ func (f *fakeZabbix) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	params := map[string]any{}
 	_ = json.Unmarshal(req.Params, &params)
 	f.mu.Lock()
-	f.calls = append(f.calls, call{Method: req.Method, Params: params, Auth: req.Auth, Header: r.Header.Get("Authorization")})
+	f.calls = append(f.calls, call{Method: req.Method, Raw: req.Params, Params: params, Auth: req.Auth, Header: r.Header.Get("Authorization")})
 	f.mu.Unlock()
 	resp := map[string]any{"jsonrpc": "2.0", "id": req.ID}
 	switch {
@@ -81,11 +110,21 @@ func (f *fakeZabbix) last(method string) call {
 // connect starts the zabbix tools against fakes (first = default) and returns a client.
 func connect(t *testing.T, fakes map[string]*fakeZabbix, order ...string) *mcp.ClientSession {
 	t.Helper()
+	return connectWith(t, fakes, nil, nil, order...)
+}
+
+// connectWith also takes client options (elicitation) and a setup step per Zabbix client.
+func connectWith(t *testing.T, fakes map[string]*fakeZabbix, opts *mcp.ClientOptions, setup func(*api.Client), order ...string) *mcp.ClientSession {
+	t.Helper()
 	var clients []*api.Client
 	for _, name := range order {
 		srv := httptest.NewServer(fakes[name])
 		t.Cleanup(srv.Close)
-		clients = append(clients, api.NewTestClient(name, srv.URL, "tok-"+name, srv.Client()))
+		c := api.NewTestClient(name, srv.URL, "tok-"+name, srv.Client())
+		if setup != nil {
+			setup(c)
+		}
+		clients = append(clients, c)
 	}
 	common := config.Common{}
 	common.Audit.Path = filepath.Join(t.TempDir(), "audit.jsonl")
@@ -102,7 +141,7 @@ func connect(t *testing.T, fakes map[string]*fakeZabbix, order ...string) *mcp.C
 	if _, err := s.MCP.Connect(ctx, st, nil); err != nil {
 		t.Fatal(err)
 	}
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(ctx, ct, nil)
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, opts).Connect(ctx, ct, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

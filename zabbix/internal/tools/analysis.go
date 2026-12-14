@@ -496,7 +496,7 @@ func (d *Deps) anomalyDetect(ctx context.Context, req *mcp.CallToolRequest, in a
 		return nil, err
 	}
 	if len(items) == 0 {
-		return nil, fmt.Errorf("No enabled items matching key %q in host group %s", in.ItemKey, groupID)
+		return nil, refuse("No enabled items matching key %q in host group %s", in.ItemKey, groupID)
 	}
 	ids := make([]string, len(items))
 	for i, it := range items {
@@ -532,7 +532,7 @@ func (d *Deps) anomalyDetect(ctx context.Context, req *mcp.CallToolRequest, in a
 		avgs = append(avgs, hostAvg{host, it.Name, sum[it.ItemID] / weight[it.ItemID]})
 	}
 	if len(avgs) < 2 {
-		return nil, fmt.Errorf("Need at least 2 hosts with trend data to detect anomalies (got %d)", len(avgs))
+		return nil, refuse("Need at least 2 hosts with trend data to detect anomalies (got %d)", len(avgs))
 	}
 	var mean float64
 	for _, a := range avgs {
@@ -603,7 +603,7 @@ func (d *Deps) capacityForecast(ctx context.Context, req *mcp.CallToolRequest, i
 		return nil, err
 	}
 	if len(items) == 0 {
-		return nil, fmt.Errorf("No item with key %q on host %s", in.ItemKey, hostID)
+		return nil, refuse("No item with key %q on host %s", in.ItemKey, hostID)
 	}
 	it := items[0]
 	now := d.Now()
@@ -622,7 +622,7 @@ func (d *Deps) capacityForecast(ctx context.Context, req *mcp.CallToolRequest, i
 		ys = append(ys, v)
 	}
 	if len(xs) < 2 {
-		return nil, fmt.Errorf("No trend data available for %q on this host in the last %s", in.ItemKey, period)
+		return nil, refuse("No trend data available for %q on this host in the last %s", in.ItemKey, period)
 	}
 	slope, r2 := linearFit(xs, ys)
 	current, err := strconv.ParseFloat(it.LastValue, 64)

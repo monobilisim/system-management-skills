@@ -21,6 +21,8 @@ import (
 type Deps struct {
 	Servers *api.Servers
 	Now     func() time.Time
+
+	reports *reportStore
 }
 
 // Register adds every read tool, then the write tools of a dcwrite build.
@@ -36,6 +38,8 @@ func Register(s *mcpserver.Server, d *Deps) error {
 	d.registerConfiguration(s)
 	d.registerComposite(s)
 	d.registerAnalysis(s)
+	d.registerGraph(s)
+	d.registerReport(s)
 	return registerWrite(s, d)
 }
 
@@ -169,3 +173,12 @@ func (d *Deps) get(method string) mcpserver.Handler[map[string]any] {
 		return out, nil
 	}
 }
+
+// refusal is an error whose text the copied skills match word for word ("Invalid period
+// format", "Server 'x' is configured as read-only"), so it keeps its capital letter.
+type refusal string
+
+func (r refusal) Error() string { return string(r) }
+
+// refuse formats a refusal.
+func refuse(format string, a ...any) error { return refusal(fmt.Sprintf(format, a...)) }

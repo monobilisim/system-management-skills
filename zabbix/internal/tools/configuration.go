@@ -84,7 +84,7 @@ func (d *Deps) export(ctx context.Context, req *mcp.CallToolRequest, in map[stri
 		return nil, err
 	}
 	if !json.Valid([]byte(raw)) {
-		return nil, fmt.Errorf("Zabbix returned an export that is not JSON")
+		return nil, refuse("Zabbix returned an export that is not JSON")
 	}
 	out, err := redact.Export(raw, format)
 	if err != nil {

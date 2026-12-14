@@ -6,7 +6,8 @@ folder per category. Each category is released on its own. Repository:
 `github.com/monobilisim/system-management-skills`.
 
 Status (2026-12-14): P0 core, justfile, `check-readonly` and `lint-skills` built and tested. `zabbix-ro`:
-52 read tools; `graph_render` and `report_generate` missing. No write tool yet. Nothing released.
+54 read tools; `zabbix`: the same plus 25 write tools; every tool the 46 skills call exists. Nothing
+released.
 npm distribution (P2b): launcher, installers, pack script, CI workflow and tests built, nothing
 published. Upstream checked on 2026-12-14.
 
@@ -428,7 +429,10 @@ doctor                                 installed, outdated, MCP entries, provena
 - `zabbix` (Go 1.27): every read tool the 29 skills call, with the same names, arguments and
   response fields, composite tools included (`infrastructure_summary_get`, `problem_active_get`…).
   Zabbix API token from a secret file, HTTPS, multi-server (`server` argument) as the skills expect.
-- Write tools for the 17 write skills: only in `dcwrite` files, full variant only.
+- Done: 25 write tools for the 17 write skills, only in `dcwrite` files (`tools_write.go`), full
+  variant only; `read_only` per server; `graph_render` (frontend login from a secret file);
+  `report_generate` (PDF in memory as an MCP resource, no disk, no mail). `lint-skills`,
+  `check-readonly`, staticcheck clean.
 - No secrets: media type passwords and webhook parameter values are removed, also from
   `configuration_export`; secret and vault macros never show a value; API tokens are never listed.
   A `zabbix-backup` export therefore does not restore those values.

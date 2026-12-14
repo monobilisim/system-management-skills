@@ -82,7 +82,7 @@ func New(category, instructions string, common config.Common) (*Server, error) {
 	m := mcp.NewServer(&mcp.Implementation{Name: name, Title: name, Version: Version}, &mcp.ServerOptions{
 		Instructions: instructions,
 		Logger:       logger,
-		HasTools:     true,
+		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{ListChanged: true}},
 	})
 	return &Server{Name: category, MCP: m, common: common, audit: auditLog, confirm: guard.New(), logger: logger}, nil
 }

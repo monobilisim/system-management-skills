@@ -41,11 +41,20 @@ type ServerConfig struct {
 	Default bool `toml:"default"`
 	// Timeout of one API request. Default 30s.
 	Timeout config.Duration `toml:"timeout"`
+	// ReadOnly refuses every write tool of the full variant on this server. The -ro variant
+	// has no write tool anyway.
+	ReadOnly bool `toml:"read_only"`
+	// FrontendUsername and FrontendPasswordFile (mode 0600) log in to the Zabbix web frontend,
+	// which alone draws graph images (graph_render). Use a user whose role only reads.
+	FrontendUsername     string `toml:"frontend_username"`
+	FrontendPasswordFile string `toml:"frontend_password_file"`
 }
 
 // Client is one Zabbix server.
 type Client struct {
 	Name string
+	// ReadOnly: write tools refuse this server.
+	ReadOnly bool
 
 	endpoint string
 	token    string
@@ -55,6 +64,8 @@ type Client struct {
 	mu       sync.Mutex
 	version  string
 	location *time.Location
+
+	frontend frontend
 }
 
 // NewClient builds a client and reads the API token file.
@@ -100,12 +111,24 @@ func NewClient(name string, cfg ServerConfig) (*Client, error) {
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = tlsConfig
-	return &Client{
+	c := &Client{
 		Name:     name,
+		ReadOnly: cfg.ReadOnly,
 		endpoint: endpoint,
 		token:    token,
 		http:     &http.Client{Timeout: timeout, Transport: transport},
-	}, nil
+	}
+	if cfg.FrontendUsername != "" || cfg.FrontendPasswordFile != "" {
+		if cfg.FrontendUsername == "" || cfg.FrontendPasswordFile == "" {
+			return nil, fmt.Errorf("[zabbix.%s]: set frontend_username and frontend_password_file together", name)
+		}
+		password, err := config.ReadSecretFile(cfg.FrontendPasswordFile)
+		if err != nil {
+			return nil, fmt.Errorf("[zabbix.%s] frontend_password_file: %w", name, err)
+		}
+		c.SetFrontendLogin(cfg.FrontendUsername, password)
+	}
+	return c, nil
 }
 
 // NewTestClient builds a client against a test server.
@@ -194,7 +217,7 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 	case major > 5 || (major == 5 && minor >= 4):
 		return c.send(ctx, method, params, c.token, false, out)
 	default:
-		return fmt.Errorf("Zabbix %s has no API tokens (they came with 5.4); this server needs Zabbix 5.4 or later", v)
+		return textErrorf("Zabbix %s has no API tokens (they came with 5.4); this server needs Zabbix 5.4 or later", v)
 	}
 }
 
@@ -227,7 +250,7 @@ func (c *Client) send(ctx context.Context, method string, params any, bodyAuth s
 		return err
 	}
 	if len(raw) > maxResponseBytes {
-		return fmt.Errorf("Zabbix answered more than %d MiB; ask for less", maxResponseBytes>>20)
+		return textErrorf("Zabbix answered more than %d MiB; ask for less", maxResponseBytes>>20)
 	}
 	var r response
 	if err := json.Unmarshal(raw, &r); err != nil || r.JSONRPC != "2.0" {

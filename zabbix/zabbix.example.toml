@@ -16,6 +16,11 @@ path = "/var/log/system-management-skills/zabbix.jsonl"   # empty: standard erro
 url = "https://zabbix.example.com"
 api_token_file = "/etc/system-management-skills/zabbix-prod.token"
 default = true
+# read_only = true            # full variant: every write tool refuses this server
+# graph_render needs a frontend login (the API token cannot draw graphs). Use a user whose role
+# only reads; the password file has mode 0600 and never reaches the agent.
+# frontend_username = "mcp-graphs"
+# frontend_password_file = "/etc/system-management-skills/zabbix-prod.frontend"
 
 # [zabbix.lab]
 # url = "https://zabbix-lab.example.com"
