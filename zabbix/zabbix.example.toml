@@ -1,0 +1,25 @@
+# Configuration of zabbix-ro and zabbix. Pass it with --config or $SMS_CONFIG.
+# Secrets never go in this file: each *_file key names a file with mode 0600.
+
+[server]
+transport = "stdio"            # "stdio" or "http"
+# listen = "127.0.0.1:8811"    # http only
+# bearer_token_file = "/etc/system-management-skills/zabbix-http.token"   # required for http
+response_max_chars = 50000     # longer answers are cut and marked [TRUNCATED: ...]
+tool_timeout = "60s"
+
+[audit]
+path = "/var/log/system-management-skills/zabbix.jsonl"   # empty: standard error
+
+# One section per Zabbix server. Tools take "server" to pick one; without it the default answers.
+[zabbix.prod]
+url = "https://zabbix.example.com"
+api_token_file = "/etc/system-management-skills/zabbix-prod.token"
+default = true
+
+# [zabbix.lab]
+# url = "https://zabbix-lab.example.com"
+# api_token_file = "/etc/system-management-skills/zabbix-lab.token"
+# ca_file = "/etc/ssl/certs/internal-ca.pem"
+# verify_ssl = true
+# timeout = "30s"

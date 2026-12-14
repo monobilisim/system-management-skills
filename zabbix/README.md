@@ -40,7 +40,36 @@ tool to call.
 - No secrets (`../AGENTS.md`): media type passwords, webhook parameter values, secret and vault macro
   values and API tokens never leave the server, not even in `configuration_export`.
 
-Zabbix 5.0 to 8.0.
+Zabbix 5.4 to 8.0: API tokens came with 5.4. Zabbix 6.4 and later get the token in the
+`Authorization` header, 5.4 to 6.2 in the request body.
+
+Status: 52 read tools. Missing: `graph_render` (6 skills) and `report_generate` (4 skills, which
+already handle its absence).
+
+## Install and run
+
+1. Create a Zabbix user whose role only reads, and an API token for it.
+2. Save the token in a file with mode 0600, such as `/etc/system-management-skills/zabbix-prod.token`.
+3. Copy `zabbix.example.toml` and set `url` and `api_token_file`.
+4. Add the server to the MCP client. Claude Code, `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "zabbix": {
+      "command": "/usr/local/bin/zabbix-ro",
+      "args": ["--config", "/etc/system-management-skills/zabbix.toml"]
+    }
+  }
+}
+```
+
+5. Ask the agent for `/zabbix-mcp-doctor` or call `health_check`.
+
+The full variant is the same with `zabbix` instead of `zabbix-ro`.
+
+Development: `just build zabbix`, `just test zabbix`, `just check-readonly zabbix`,
+`just lint-skills zabbix` (from the repository root).
 
 [initMAX's server](https://github.com/initMAX/zabbix-mcp-server) runs the same skills, but it
 returns media type passwords in exports, so it breaks our secret rule. Do not connect agents to it.

@@ -96,3 +96,12 @@ credentials, and values stored as Secrets.
   server process from secret files, never shown to the agent, never logged.
 - Never write a tool, skill, test fixture or example that breaks this rule. Never shorten a
   deny-list. Tests assert that each listed path, field and attribute is refused or removed.
+
+## Build and test
+
+- Go 1.27, one Go workspace (`go.work`): `core/` plus one module per category.
+- `just build`, `just test` (both variants), `just test-writes`, `just check-readonly`,
+  `just lint-skills`, `just lint`: each takes an optional category; without one it runs on every
+  category. `just release <category> <version>` signs and tags; never run it unasked.
+- Tests use fakes only (`httptest`, in-memory MCP transports). No test, script or command reaches
+  a live system.

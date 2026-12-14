@@ -1,0 +1,2 @@
+# <skill> <tool> <reason>: a skill in skills/ that names a write tool without calling it.
+zabbix-audit-security user_login named only to say the audit never logs in
