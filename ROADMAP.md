@@ -147,7 +147,8 @@ system-management-skills/
     skill/full/, skill/ro/            each installer's own skill
     pack.mjs                          writes the packages into dist/npm/
     test/                             node --test, fakes only
-  .github/workflows/npm.yml           mirrors releases to npm
+  .github/workflows/release.yml       tag <name>/vX.Y.Z: GitHub release and npm
+  .github/workflows/push.yml          tests on every push
 ```
 
 - Each category is its own Go module, so tags stay per category.
@@ -201,9 +202,30 @@ just lint-skills [category]            fails when a skill in skills/ names a wri
 just check-readonly [category]         <category>-ro binary: every tool must be readOnlyHint
 just test-writes [category]            write tools, -tags dcwrite, fakes only
 just run <category>                    stdio, local config
-just release <category> <version>      check-readonly, checks, tag <category>/v<version>, artefacts
-                                       for both variants
+just dist <category> <version>         check-readonly, lint, test, release files of both variants
+                                       into dist/<category>/v<version>/; no signing, no tag
+just test-npm                          npm launcher and installers, fakes only
+just pack-npm <category> <version>     both npm packages of a release into dist/npm/
+just pack-installer <version>          both installer packages into dist/npm/
 ```
+
+## Releasing
+
+Push a tag `<name>/vX.Y.Z` on a commit of `main`. `.github/workflows/release.yml` does the rest;
+nobody builds, signs or publishes by hand.
+
+- `<category>/vX.Y.Z`: `just dist`, keyless cosign signature on `SHA256SUMS`
+  (`SHA256SUMS.sigstore.json`), GitHub release with all files, then both npm packages.
+- `installer/vX.Y.Z`: `just test-npm`, GitHub release (notes only), both installer packages.
+- `core/vX.Y.Z`: Go module tag only, no release.
+- Tag not on `main`, bad version, or no package of that name: the workflow stops before building.
+- No secret in the repository: cosign signs and npm publishes with the workflow's GitHub OIDC
+  identity. Verify a release:
+  `cosign verify-blob --bundle SHA256SUMS.sigstore.json --certificate-identity https://github.com/monobilisim/system-management-skills/.github/workflows/release.yml@refs/tags/<tag> --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS`.
+- Rerun after a failed step: an existing GitHub release is never rebuilt; its `SHA256SUMS` is
+  downloaded and verified again. npm versions already published are skipped.
+- `.github/workflows/push.yml`: `just test` and `just test-npm` on every push to a branch. Nothing
+  else.
 
 Release artefacts per category:
 
@@ -211,7 +233,7 @@ Release artefacts per category:
   `windows/amd64`, `windows/arm64`, `darwin/arm64`.
 - Skills bundle (zip) and Claude Code plugin entry per variant. `-ro`: `skills/` only. Full: `skills/`
   and `skills-write/`.
-- `SHA256SUMS`, SBOM (CycloneDX), signed checksums.
+- `SHA256SUMS`, SBOM (CycloneDX), `SHA256SUMS.sigstore.json` (keyless cosign signature).
 - `CHANGELOG.md` section of that version.
 - Published as the GitHub release `<category>/vX.Y.Z`: the only source of binaries and skills.
   npm mirrors it (see "npm distribution").
@@ -258,7 +280,7 @@ files with their SHA-256. People and agents find and run the latest release thro
   `assets`: asset name to SHA-256, copied from the release's cosign-verified `SHA256SUMS`. Full:
   `<category>_<version>_<os>_<arch>[.exe]`, `<category>-skills_<version>.zip`. `-ro`:
   `<category>-ro_<version>_<os>_<arch>[.exe]`, `<category>-ro-skills_<version>.zip`. The names
-  `just release` writes; SBOMs are not listed. Installers carry `"kind": "installer"`.
+  `just dist` writes; SBOMs are not listed. Installers carry `"kind": "installer"`.
 - The registry shows `package.json`, so the installers check assets before downloading anything.
 - Licence field: MIT. The packages hold only our code; copied skills come in the release's skills
   zip with their `LICENSE-APACHE` and `NOTICE`, and each installed skill folder gets them.
@@ -342,23 +364,23 @@ doctor                                 installed, outdated, MCP entries, provena
 
 ### Mirroring a release to npm (supply chain, ISO/IEC 27001)
 
-- `just release` builds and signs; the tag is pushed; the GitHub release `<category>/vX.Y.Z` gets the
-  files from `dist/<category>/v<version>/`.
-- CI (GitHub Actions) mirrors it when the release is published: downloads `SHA256SUMS` and
-  `SHA256SUMS.sig`, verifies the cosign signature, writes the asset hashes into each variant's `package.json`, publishes
-  the two packages. Signature fails: nothing is published.
-- Publish only from that CI job, with npm trusted publishing (OIDC) and `--provenance`. No
+- Same job as the GitHub release (`release.yml`, see "Releasing"): after the release it verifies
+  the cosign signature of `SHA256SUMS`, writes the asset hashes into each variant's
+  `package.json`, publishes the two packages. Signature fails: nothing is published.
+- Publish only from that job, with npm trusted publishing (OIDC) and `--provenance`. No
   long-lived npm token. npm org members use 2FA.
-- Chain: cosign signature on `SHA256SUMS`, checked by CI; hashes in `package.json`, inside an npm
+- Chain: keyless cosign signature on `SHA256SUMS`, bound to `release.yml` and the tag, checked by
+  CI; hashes in `package.json`, inside an npm
   package with provenance from this repository; launcher checks every download against them.
 - The installer refuses a package without a provenance attestation from
   `github.com/monobilisim/system-management-skills`. Agent starts go through npx, not the
   installer, so they do not check provenance: there the protection is CI-only publishing, 2FA and
   the hash check. `doctor` runs the provenance check on what is installed.
 - Always latest means a release reaches every agent at once. The release gate is the review step:
-  `just release` stops on any failing `check-readonly`, `lint-skills`, test or `test-writes`.
+  `just dist` stops on any failing `check-readonly`, `lint` (with `lint-skills`) or test (both
+  variants).
 - `just pack-npm` and `just pack-installer` only write `dist/npm/`. `npm publish` runs only in
-  `.github/workflows/npm.yml`; never publish by hand unasked.
+  `.github/workflows/release.yml`; never publish by hand unasked.
 - Never unpublish from npm, never delete or replace a GitHub release asset (hashes would no longer
   match). Rollback (ISO 22301): move the `latest` dist-tag of both packages back to the last good
   version (`npm dist-tag add @system-management-skills/<package>@<good> latest`), `npm deprecate`
@@ -375,12 +397,12 @@ doctor                                 installed, outdated, MCP entries, provena
   the first category that needs them.
 - Release pipeline for one dummy category, end to end, with checksums and SBOM.
 - Done: `go.work`, `core/` (config, secretguard, audit, guard, mcpserver), `check-readonly`,
-  `lint-skills`, justfile with `release`. Write confirmation uses MCP multi round-trip input
+  `lint-skills`, justfile with `dist`, `release.yml`, `push.yml`. Write confirmation uses MCP multi round-trip input
   requests (SDK falls back to elicitation for older clients), state signed and bound to the exact
   arguments, 5 minutes.
 - Open: `marketplace.json` and plugin files; a first real release needs `core` tagged (the category
-  `go.mod` drops `replace`), `cosign` and a signing key.
-- Done when: `just release` produces signed artefacts for a test tag.
+  `go.mod` drops `replace`).
+- Done when: a pushed test tag gives a signed GitHub release.
 
 ### P1: API family: checkpoint, microsoft-graph
 
@@ -418,10 +440,9 @@ doctor                                 installed, outdated, MCP entries, provena
 
 - Reserve on npmjs.com first: org `system-management-skills` and unscoped `system-management-skills`.
 - Done: `npm/` launcher and installers (Claude Code), `pack.mjs`, `just test-npm`, `just pack-npm`,
-  `just pack-installer`, `.github/workflows/npm.yml`. Pack checked against a fake release with
+  `just pack-installer`, npm steps in `.github/workflows/release.yml`. Pack checked against a fake release with
   `npm pack --dry-run`.
-- Open: reserve the npm names; `cosign.pub` at the repository root; pin the workflow's actions to
-  commit SHAs; npm trusted publishing is set per package on npmjs.com, so check whether a new
+- Open: reserve the npm names; pin the workflows' actions to commit SHAs; npm trusted publishing is set per package on npmjs.com, so check whether a new
   package's first version must be published by an org member (2FA) before CI can publish it;
   Codex, Copilot and Gemini CLI; check with the first real release that GitHub serves
   `releases/download/<category>%2Fv<version>/<asset>` (tag `/` sent as `%2F`).

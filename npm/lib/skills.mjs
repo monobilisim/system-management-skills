@@ -12,7 +12,7 @@ import { isName, markerFile } from './meta.mjs';
  */
 
 /**
- * Skills of a release's skills zip. Layout from `just release`: `<category>/skills/<skill>/…`,
+ * Skills of a release's skills zip. Layout from `just dist`: `<category>/skills/<skill>/…`,
  * `<category>/skills-write/<skill>/…` (full only), `LICENSE`, `<category>/LICENSE-APACHE`,
  * `<category>/NOTICE`. A `-ro` bundle with any `skills-write` entry is refused.
  * @param {{ path: string, data: Buffer }[]} entries

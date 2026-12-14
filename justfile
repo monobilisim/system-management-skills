@@ -67,8 +67,9 @@ check-readonly category="": (build category)
 run category *args:
     go run ./{{category}}/cmd/{{category}}-ro {{args}}
 
-# Release: checks, binaries, skills zips, SBOM, signed checksums, local tag. Pushes nothing.
-release category version:
+# Release files of one category: checks, binaries, skills zips, SBOM, SHA256SUMS into
+# dist/<category>/v<version>/. No signing, no tag: .github/workflows/release.yml signs and publishes.
+dist category version:
     #!/usr/bin/env bash
     set -euo pipefail
     c={{category}}; v={{version}}
@@ -77,8 +78,6 @@ release category version:
     if grep -q '^replace' "$c/go.mod"; then
         echo "$c/go.mod still replaces core with ../core: tag core first and require that version"; exit 1
     fi
-    command -v cosign >/dev/null || { echo "cosign is needed to sign the release"; exit 1; }
-    [[ -n "${COSIGN_KEY:-}" ]] || { echo "set COSIGN_KEY to the signing key reference"; exit 1; }
     just check-readonly "$c"
     just lint
     just test "$c"
@@ -101,9 +100,7 @@ release category version:
     (cd "$c" && go run {{cyclonedx}} app -json -main "cmd/$c-ro" -output "../$out/$c-ro_${v}.sbom.json")
     (cd "$c" && go run {{cyclonedx}} app -json -main "cmd/$c" -output "../$out/${c}_${v}.sbom.json")
     (cd "$out" && sha256sum -- * > SHA256SUMS)
-    cosign sign-blob --yes --key "$COSIGN_KEY" --output-signature "$out/SHA256SUMS.sig" "$out/SHA256SUMS"
-    git tag -a "$c/v$v" -m "$c v$v"
-    echo "released $c v$v into $out; push the tag yourself: git push origin $c/v$v"
+    echo "release files of $c v$v in $out; to release, push the tag: git tag $c/v$v && git push origin $c/v$v"
 
 # Test the npm launcher and installers (node --test, fakes only).
 test-npm:

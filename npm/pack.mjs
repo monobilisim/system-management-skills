@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // @ts-check
-// Writes npm packages into dist/npm/. Publishing is CI's job (.github/workflows/npm.yml).
+// Writes npm packages into dist/npm/. Publishing is CI's job (.github/workflows/release.yml).
 //
 //   node npm/pack.mjs category <category> <version>   both variants of a release, from
 //                                                     dist/<category>/v<version>/SHA256SUMS
@@ -54,7 +54,7 @@ function packCategory(category, version) {
 	if (!isName(category) || category.endsWith('-ro') || category === 'installer') throw new Error(`bad category "${category}"`);
 	checkVersion(version);
 	const sums = join(repoRoot, 'dist', category, `v${version}`, 'SHA256SUMS');
-	if (!existsSync(sums)) throw new Error(`${sums} not found: run just release ${category} ${version} first`);
+	if (!existsSync(sums)) throw new Error(`${sums} not found: run just dist ${category} ${version} first`);
 	/** @type {Record<string, string>} */
 	const all = {};
 	for (const line of readFileSync(sums, 'utf8').split('\n')) {

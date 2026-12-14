@@ -23,7 +23,7 @@ changing this repository and the AI agent calling our MCP servers.
 - Every read tool sets the MCP annotations `readOnlyHint: true` and `destructiveHint: false`. Every
   write tool sets `readOnlyHint: false`, and `destructiveHint: true` when it deletes or overwrites.
 - `just check-readonly <category>` builds `<category>-ro`, calls `tools/list`, and fails when any
-  tool lacks `readOnlyHint: true`. `just release` runs it first and stops on failure.
+  tool lacks `readOnlyHint: true`. `just dist` runs it first and stops on failure.
 - `just lint-skills` fails when a skill in `skills/` names a write tool, ours or a vendor's. Write
   skills live in `skills-write/`.
 - Write tools are tested with `just test-writes <category>` (`-tags dcwrite`), against fakes only.
@@ -85,7 +85,7 @@ npm mirrors GitHub Releases (`ROADMAP.md`, "npm distribution"). Code: `npm/`.
 - No runtime dependencies, no build step, no `postinstall`. Plain JavaScript with `// @ts-check`.
 - Fetches: the npm registry of the user's npm config and GitHub release downloads only. No
   telemetry.
-- `npm publish` runs only in `.github/workflows/npm.yml`. Never publish by hand unasked.
+- `npm publish` runs only in `.github/workflows/release.yml`. Never publish by hand unasked.
 - Tests: `just test-npm`, fakes only; no test reaches npmjs.com or github.com.
 
 ## Secrets: never read by any agent
@@ -124,7 +124,11 @@ credentials, and values stored as Secrets.
 - Go 1.27, one Go workspace (`go.work`): `core/` plus one module per category.
 - `just build`, `just test` (both variants), `just test-writes`, `just check-readonly`,
   `just format` (`gofmt`), `just lint-skills`, `just lint`: each takes an optional category;
-  without one it runs on every category. `just release <category> <version>` signs and tags;
-  never run it unasked.
+  without one it runs on every category. `just dist <category> <version>` writes release files
+  into `dist/`, unsigned.
+- Releases: push a tag `<name>/vX.Y.Z`; `.github/workflows/release.yml` builds, signs (keyless
+  cosign) and publishes to GitHub and npm. Never push a release tag, create a release or publish
+  unasked. `.github/workflows/push.yml` runs `just test` and `just test-npm` on every push, nothing
+  else.
 - Tests use fakes only (`httptest`, in-memory MCP transports). No test, script or command reaches
   a live system.

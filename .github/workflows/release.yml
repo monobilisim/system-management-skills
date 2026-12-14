@@ -1,0 +1,112 @@
+# Releases one package per tag <name>/vX.Y.Z (ROADMAP.md, "Releasing"):
+#   <category>/vX.Y.Z  checks, both variants built, SHA256SUMS signed (keyless cosign), GitHub
+#                      release with the files, then @system-management-skills/<category> and
+#                      <category>-ro published to npm
+#   installer/vX.Y.Z   npm tests, GitHub release, system-management-skills and
+#                      @system-management-skills/ro published to npm
+# core/vX.Y.Z tags the Go module only: no release.
+# No secret in this repository: cosign and npm use this workflow's GitHub OIDC identity.
+# Before the first run: pin every action to a commit SHA; set npm trusted publishing to this
+# workflow for each package.
+name: release
+
+on:
+  push:
+    tags: ['*/v*', '!core/v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      kind: ${{ steps.tag.outputs.kind }}
+      name: ${{ steps.tag.outputs.name }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: tag
+        name: Read the tag
+        run: |
+          tag="$GITHUB_REF_NAME"; name="${tag%%/v*}"; version="${tag#*/v}"
+          [[ "$tag" == "$name/v$version" && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag must be <name>/vX.Y.Z: $tag"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$tag does not point at a commit on main"; exit 1; }
+          if [[ "$name" == installer ]]; then kind=installer
+          elif [[ -d "$name/cmd/$name" && -d "$name/cmd/$name-ro" ]]; then kind=category
+          else echo "no package named $name"; exit 1; fi
+          { echo "kind=$kind"; echo "name=$name"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
+
+  category:
+    needs: plan
+    if: needs.plan.outputs.kind == 'category'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      C: ${{ needs.plan.outputs.name }}
+      V: ${{ needs.plan.outputs.version }}
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      IDENTITY: ${{ github.server_url }}/${{ github.repository }}/.github/workflows/release.yml@${{ github.ref }}
+      ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v2
+      - uses: sigstore/cosign-installer@v3
+      - name: GitHub release
+        run: |
+          out="dist/$C/v$V"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Rerun after a later step failed: never rebuild, use the published files.
+            mkdir -p "$out"
+            gh release download "$TAG" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json --dir "$out" --clobber
+          else
+            just dist "$C" "$V"
+            cosign sign-blob --yes --bundle "$out/SHA256SUMS.sigstore.json" "$out/SHA256SUMS"
+            notes="Verify: cosign verify-blob --bundle SHA256SUMS.sigstore.json --certificate-identity $IDENTITY --certificate-oidc-issuer $ISSUER SHA256SUMS"
+            gh release create "$TAG" "$out"/* --verify-tag --title "$C v$V" --notes "$notes"
+          fi
+          cosign verify-blob --bundle "$out/SHA256SUMS.sigstore.json" --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$out/SHA256SUMS"
+      - run: node npm/pack.mjs category "$C" "$V"
+      - name: npm
+        run: |
+          for p in "$C-ro" "$C"; do
+            if npm view "@system-management-skills/$p@$V" version >/dev/null 2>&1; then echo "@system-management-skills/$p@$V already published"; continue; fi
+            npm publish "dist/npm/$p" --provenance --access public
+          done
+
+  installer:
+    needs: plan
+    if: needs.plan.outputs.kind == 'installer'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      V: ${{ needs.plan.outputs.version }}
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v2
+      - run: just test-npm
+      - run: node npm/pack.mjs installer "$V"
+      - name: GitHub release
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --verify-tag --title "installer v$V" --notes "npm: system-management-skills@$V, @system-management-skills/ro@$V"
+      - name: npm
+        run: |
+          for d in ro system-management-skills; do
+            p="$(node -p "require('./dist/npm/$d/package.json').name")"
+            if npm view "$p@$V" version >/dev/null 2>&1; then echo "$p@$V already published"; continue; fi
+            npm publish "dist/npm/$d" --provenance --access public
+          done

@@ -1,5 +1,5 @@
 // @ts-check
-// Minimal zip reader for the skills bundles `just release` writes (stored or deflate, no zip64).
+// Minimal zip reader for the skills bundles `just dist` writes (stored or deflate, no zip64).
 
 import { inflateRawSync } from 'node:zlib';
 

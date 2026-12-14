@@ -1,0 +1,18 @@
+# Runs the test suite on every push to a branch. Release tags are tested by release.yml.
+name: push
+
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v2
+      - run: just test
+      - run: just test-npm
