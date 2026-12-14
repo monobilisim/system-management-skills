@@ -1,0 +1,58 @@
+# Mirrors GitHub releases to npm (ROADMAP.md, "npm distribution").
+#   release <category>/vX.Y.Z published: @system-management-skills/<category> and <category>-ro
+#   tag installer/vX.Y.Z pushed:         system-management-skills and @system-management-skills/ro
+# Publishing uses npm trusted publishing (OIDC) with provenance: no npm token in this repository.
+# Before the first run: pin every action to a commit SHA, add cosign.pub at the repository root.
+name: npm
+
+on:
+  release:
+    types: [published]
+  push:
+    tags: ['installer/v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  category:
+    if: github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'installer/')
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: sigstore/cosign-installer@v3
+      - name: Tag
+        run: |
+          c="${TAG%%/v*}"; v="${TAG##*/v}"
+          [[ -d "$c/cmd" && "$TAG" == "$c/v$v" ]] || { echo "not a category release: $TAG"; exit 1; }
+          echo "C=$c" >> "$GITHUB_ENV"; echo "V=$v" >> "$GITHUB_ENV"
+      - run: node --test npm/test/
+      - name: Verify the release checksums
+        run: |
+          gh release download "$TAG" --pattern SHA256SUMS --pattern SHA256SUMS.sig --dir "dist/$C/v$V"
+          cosign verify-blob --key cosign.pub --signature "dist/$C/v$V/SHA256SUMS.sig" "dist/$C/v$V/SHA256SUMS"
+      - run: node npm/pack.mjs category "$C" "$V"
+      - run: npm publish "dist/npm/$C-ro" --provenance --access public
+      - run: npm publish "dist/npm/$C" --provenance --access public
+
+  installer:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - run: node --test npm/test/
+      - run: node npm/pack.mjs installer "${GITHUB_REF_NAME#installer/v}"
+      - run: npm publish dist/npm/ro --provenance --access public
+      - run: npm publish dist/npm/system-management-skills --provenance --access public

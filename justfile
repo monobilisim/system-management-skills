@@ -105,6 +105,18 @@ release category version:
     git tag -a "$c/v$v" -m "$c v$v"
     echo "released $c v$v into $out; push the tag yourself: git push origin $c/v$v"
 
+# Test the npm launcher and installers (node --test, fakes only).
+test-npm:
+    node --test npm/test/
+
+# Write both npm packages of a release into dist/npm/ from dist/<category>/v<version>/. CI publishes.
+pack-npm category version:
+    node npm/pack.mjs category {{category}} {{version}}
+
+# Write the installer packages into dist/npm/. CI publishes them on tag installer/v<version>.
+pack-installer version:
+    node npm/pack.mjs installer {{version}}
+
 # Remove build output.
 clean:
     rm -rf bin dist

@@ -67,6 +67,27 @@ Some categories carry skills copied unchanged from an Apache-2.0 upstream (`zabb
   reimplement the tool names and shapes the copied skills use, from the skills and the vendor's
   API docs.
 
+## npm packages
+
+npm mirrors GitHub Releases (`ROADMAP.md`, "npm distribution"). Code: `npm/`.
+
+- GitHub Releases is the only source of binaries and skills. An npm package never holds a binary or
+  a skill: only the launcher or installer and the release's asset names with their SHA-256.
+- A `-ro` package lists only `<category>-ro_*` and `<category>-ro-skills_*` assets. `meta.mjs`
+  (`parseRelease`, `assertReadOnly`) refuses anything else; never weaken it.
+- `@system-management-skills/ro` (`bin/installer-ro.mjs`) never lists, installs or updates a full
+  variant. Never give it a flag, option or fallback that does.
+- The launcher checks every file against its SHA-256 before use, also from the cache. A mismatch
+  is never run. It never falls back to an older release.
+- The launcher and installers touch only skill folders with the `.system-management-skills.json`
+  marker of their package, and only MCP entries they wrote.
+- Standard output of the launcher belongs to MCP: write only to standard error.
+- No runtime dependencies, no build step, no `postinstall`. Plain JavaScript with `// @ts-check`.
+- Fetches: the npm registry of the user's npm config and GitHub release downloads only. No
+  telemetry.
+- `npm publish` runs only in `.github/workflows/npm.yml`. Never publish by hand unasked.
+- Tests: `just test-npm`, fakes only; no test reaches npmjs.com or github.com.
+
 ## Secrets: never read by any agent
 
 No agent reads a secret in any way. A secret reaches an agent only when a person pastes it into the

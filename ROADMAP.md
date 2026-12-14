@@ -7,7 +7,8 @@ folder per category. Each category is released on its own. Repository:
 
 Status (2026-12-14): P0 core, justfile, `check-readonly` and `lint-skills` built and tested. `zabbix-ro`:
 52 read tools; `graph_render` and `report_generate` missing. No write tool yet. Nothing released.
-npm distribution (P2b) planned, not built. Upstream checked on 2026-12-14.
+npm distribution (P2b): launcher, installers, pack script, CI workflow and tests built, nothing
+published. Upstream checked on 2026-12-14.
 
 Every server ships as two variants: `<category>-ro` (reads only, for diagnosis) and `<category>`
 (reads and writes). Both are built and released for every category. Rules: `AGENTS.md`.
@@ -136,15 +137,23 @@ system-management-skills/
     cmd/<category>/main.go            full variant (dcwrite)
     cmd/<category>-ro/main.go         read-only variant
     internal/tools/
-  npm/                                npm distribution (see "npm distribution")
-    installer/                        TypeScript source of `system-management-skills` and
-                                      `@system-management-skills/ro`, no runtime dependencies
-    launcher/                         bin of the category packages: downloads, checks and runs the
-                                      GitHub release binary
+  npm/                                npm distribution (see "npm distribution"): JavaScript (ESM,
+                                      `// @ts-check`), no dependencies, no build step
+    bin/launcher.mjs                  bin of the category packages
+    bin/installer.mjs                 bin of `system-management-skills` (both variants)
+    bin/installer-ro.mjs              bin of `@system-management-skills/ro` (`-ro` only)
+    lib/                              shared code: meta, fetch, zip, skills, release, registry,
+                                      agents, launcher, installer
+    skill/full/, skill/ro/            each installer's own skill
+    pack.mjs                          writes the packages into dist/npm/
+    test/                             node --test, fakes only
+  .github/workflows/npm.yml           mirrors releases to npm
 ```
 
 - Each category is its own Go module, so tags stay per category.
 - Built npm packages go to `dist/npm/`, never committed.
+- npm code is plain JavaScript: Node does not strip TypeScript types under `node_modules`, and
+  without a build step npm ships exactly the reviewed source.
 
 ## Skill format
 
@@ -234,38 +243,38 @@ files with their SHA-256. People and agents find and run the latest release thro
 
 ### Packages on npm
 
-| Package                                   | Holds                                                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------ |
-| `system-management-skills`                | installer, both variants; one skill: `system-management-skills`                |
-| `@system-management-skills/ro`            | installer, `-ro` only; one skill: `system-management-skills-ro`                |
-| `@system-management-skills/<category>`    | launcher, `release.json` of the full assets, README, CHANGELOG, licences       |
-| `@system-management-skills/<category>-ro` | launcher, `release.json` of the `-ro` assets only, README, CHANGELOG, licences |
+| Package                                   | Holds                                                            |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| `system-management-skills`                | installer, both variants; one skill: `system-management-skills`  |
+| `@system-management-skills/ro`            | installer, `-ro` only; one skill: `system-management-skills-ro`  |
+| `@system-management-skills/<category>`    | launcher; `package.json` lists the full assets and their SHA-256 |
+| `@system-management-skills/<category>-ro` | launcher; `package.json` lists the `-ro` assets only             |
 
 - Two npm packages per category, one per variant. Version = release version: tag `zabbix/v0.1.0`
   gives `@system-management-skills/zabbix@0.1.0` and `@system-management-skills/zabbix-ro@0.1.0`.
-  Installer packages have their own tag, `installer/vX.Y.Z`, and their own GitHub release.
-- `release.json`: tag, and per asset its name and SHA-256, copied from that release's verified
-  `SHA256SUMS`. Full package: `<category>_<version>_<os>_<arch>[.exe]`,
-  `<category>-skills_<version>.zip`. `-ro` package: `<category>-ro_<version>_<os>_<arch>[.exe]`,
-  `<category>-ro-skills_<version>.zip`. The asset names `just release` already writes.
-- Every package's `package.json` carries
-  `"systemManagementSkills": { "kind": "category", "category": "<category>", "variant": "full" | "ro" }`;
-  installers carry `"kind": "installer"`.
-- Licence field: MIT, or `MIT AND Apache-2.0` when the release ships copied Apache-2.0 skills
-  (`zabbix`), with `LICENSE-APACHE` and `NOTICE` inside.
+  Installer packages have their own tag, `installer/vX.Y.Z`.
+- Each category package's `package.json` carries
+  `"systemManagementSkills": { "kind": "category", "category", "variant": "full" | "ro", "tag", "assets" }`.
+  `assets`: asset name to SHA-256, copied from the release's cosign-verified `SHA256SUMS`. Full:
+  `<category>_<version>_<os>_<arch>[.exe]`, `<category>-skills_<version>.zip`. `-ro`:
+  `<category>-ro_<version>_<os>_<arch>[.exe]`, `<category>-ro-skills_<version>.zip`. The names
+  `just release` writes; SBOMs are not listed. Installers carry `"kind": "installer"`.
+- The registry shows `package.json`, so the installers check assets before downloading anything.
+- Licence field: MIT. The packages hold only our code; copied skills come in the release's skills
+  zip with their `LICENSE-APACHE` and `NOTICE`, and each installed skill folder gets them.
 
 ### Launcher: runs the latest release from GitHub
 
 `npx -y @system-management-skills/zabbix-ro@latest` resolves the newest npm version, which is the
 newest `zabbix-ro` release. The launcher then:
 
-1. Picks the asset for this platform from `release.json`: `linux`/`amd64`, `linux`/`arm64`,
+1. Picks the asset for this platform from `assets`: `linux`/`amd64`, `linux`/`arm64`,
    `windows`/`amd64`, `windows`/`arm64`, `darwin`/`arm64`. Other platform: exits, names it and the
    `go install` line.
 2. Downloads the binary and the skills zip from
    `https://github.com/monobilisim/system-management-skills/releases/download/<tag>/<asset>`, only
    when they are not in its cache (`<user cache dir>/system-management-skills/<tag>/`).
-3. Checks each file's SHA-256 against `release.json`. Mismatch: deletes the file, exits, starts
+3. Checks each file's SHA-256 against `assets`, also when it comes from the cache. Mismatch: deletes the file, exits, starts
    nothing.
 4. Syncs the skills (below), then runs the binary, stdio passed through.
 
@@ -278,6 +287,9 @@ newest `zabbix-ro` release. The launcher then:
   reaches disk on a `-ro` install.
 - Cache keeps the current and the previous release per category; older ones are deleted on start.
 - No `postinstall` script (bun and pnpm block them): everything happens at start.
+- A skills problem (download, hash, write skill in a `-ro` zip) is written to standard error and
+  skips the skill sync; the server still starts. A binary problem stops the start. Standard output
+  belongs to MCP: the launcher never writes to it.
 
 ### Discovery: always the latest
 
@@ -285,7 +297,7 @@ newest `zabbix-ro` release. The launcher then:
   (`/-/v1/search?text=scope:system-management-skills`), then each package's `latest` dist-tag.
   A newly mirrored category shows up without a new installer release.
 - A package counts only when name and `systemManagementSkills` agree. The read-only entry point
-  takes a package only when its name ends in `-ro`, `variant` is `ro`, and its `release.json` lists
+  takes a package only when its name ends in `-ro`, `variant` is `ro`, and its `assets` list
   only `-ro` assets. Anything else is refused and named in the output. No flag changes this.
 - Registry, proxy and CA come from the user's npm config, so an npm mirror or Verdaccio works.
 - No telemetry. Installer and launcher send nothing but registry reads and release downloads.
@@ -301,11 +313,13 @@ install <category...> --agent <a>      skills into the agent's skills folder, MC
         [--scope project|user]
 update [category...]                   skills of installed categories to latest
 remove <category...>                   only what the installer wrote
-doctor                                 installed, outdated, MCP entries present, binary runs
+doctor                                 installed, outdated, MCP entries, provenance, config file
 ```
 
-- Agents: Claude Code, Codex, Copilot, Gemini CLI. Skills folder and MCP config file per agent are
-  taken from each agent's docs when built, listed in the installer README, tested against fakes.
+- Agents: Claude Code now (`--agent claude`, the default). Project scope: skills in
+  `.claude/skills/`, server in `.mcp.json`. User scope: skills in `~/.claude/skills/`, server through
+  `claude mcp add-json --scope user` (Claude Code owns `~/.claude.json`). Codex, Copilot and Gemini
+  CLI later: skills folder and MCP config taken from each agent's docs, tested against fakes.
 - MCP config entry always takes the latest release (Q9):
   `{ "command": "npx", "args": ["-y", "@system-management-skills/zabbix-ro@latest", "--config", "<path>", "--skills-dir", "<path>"] }`.
   A new release reaches every agent at its next start without a step on the user's side.
@@ -331,11 +345,11 @@ doctor                                 installed, outdated, MCP entries present,
 - `just release` builds and signs; the tag is pushed; the GitHub release `<category>/vX.Y.Z` gets the
   files from `dist/<category>/v<version>/`.
 - CI (GitHub Actions) mirrors it when the release is published: downloads `SHA256SUMS` and
-  `SHA256SUMS.sig`, verifies the cosign signature, writes `release.json` for each variant, publishes
+  `SHA256SUMS.sig`, verifies the cosign signature, writes the asset hashes into each variant's `package.json`, publishes
   the two packages. Signature fails: nothing is published.
 - Publish only from that CI job, with npm trusted publishing (OIDC) and `--provenance`. No
   long-lived npm token. npm org members use 2FA.
-- Chain: cosign signature on `SHA256SUMS`, checked by CI; hashes in `release.json`, inside an npm
+- Chain: cosign signature on `SHA256SUMS`, checked by CI; hashes in `package.json`, inside an npm
   package with provenance from this repository; launcher checks every download against them.
 - The installer refuses a package without a provenance attestation from
   `github.com/monobilisim/system-management-skills`. Agent starts go through npx, not the
@@ -343,7 +357,8 @@ doctor                                 installed, outdated, MCP entries present,
   the hash check. `doctor` runs the provenance check on what is installed.
 - Always latest means a release reaches every agent at once. The release gate is the review step:
   `just release` stops on any failing `check-readonly`, `lint-skills`, test or `test-writes`.
-- `just publish-npm <category> <version>` runs only in CI; never run it unasked.
+- `just pack-npm` and `just pack-installer` only write `dist/npm/`. `npm publish` runs only in
+  `.github/workflows/npm.yml`; never publish by hand unasked.
 - Never unpublish from npm, never delete or replace a GitHub release asset (hashes would no longer
   match). Rollback (ISO 22301): move the `latest` dist-tag of both packages back to the last good
   version (`npm dist-tag add @system-management-skills/<package>@<good> latest`), `npm deprecate`
@@ -402,16 +417,20 @@ doctor                                 installed, outdated, MCP entries present,
 ### P2b: npm distribution (with `zabbix/v0.1.0`)
 
 - Reserve on npmjs.com first: org `system-management-skills` and unscoped `system-management-skills`.
-- `npm/launcher`, `npm/installer`; `just pack-npm <category> <version>` writes both packages of a
-  release into `dist/npm/`; CI mirror job: cosign check, trusted publishing, provenance.
+- Done: `npm/` launcher and installers (Claude Code), `pack.mjs`, `just test-npm`, `just pack-npm`,
+  `just pack-installer`, `.github/workflows/npm.yml`. Pack checked against a fake release with
+  `npm pack --dry-run`.
+- Open: reserve the npm names; `cosign.pub` at the repository root; pin the workflow's actions to
+  commit SHAs; npm trusted publishing is set per package on npmjs.com, so check whether a new
+  package's first version must be published by an org member (2FA) before CI can publish it;
+  Codex, Copilot and Gemini CLI; check with the first real release that GitHub serves
+  `releases/download/<category>%2Fv<version>/<asset>` (tag `/` sent as `%2F`).
 - Launcher tests: hash mismatch starts nothing; a `-ro` launcher refuses a full asset name and a
   skills zip with `skills-write/`; cached release not downloaded again; no fallback to an older
   release; skill sync touches only marked folders; same version, no write.
-- `@system-management-skills/ro` tests: refuses a full package, a name and manifest mismatch, a
-  `release.json` with a full asset, a package without provenance.
-- Rules go into `AGENTS.md` when built: the read-only entry point never installs a full variant;
-  a `-ro` package never lists a full asset; npm never holds a binary or skill, GitHub Releases
-  stays the only source.
+- `@system-management-skills/ro` tests: refuses a `-ro` package naming full assets, a package
+  without our provenance; lists only `-ro` packages.
+- Rules in `AGENTS.md` ("npm packages").
 - Done when: `npx system-management-skills@latest install zabbix --agent claude` and
   `npx @system-management-skills/ro@latest install zabbix --agent claude` work from npmjs.com, and
   `list` shows the new category without an installer release.
