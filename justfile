@@ -32,13 +32,17 @@ test category="":
 test-writes category="":
     for c in {{ if category == "" { categories } else { category } }}; do go test -tags dcwrite "./$c/..."; done
 
+# Format Go code with gofmt (what go fmt runs): core and one category, or everything when none is given.
+format category="":
+    gofmt -l -w core {{ if category == "" { categories } else { category } }}
+
 # Format check, vet and staticcheck in both variants, then lint-skills: one category, or all.
 lint category="":
     #!/usr/bin/env bash
     set -euo pipefail
     cats="{{ if category == "" { categories } else { category } }}"
     bad="$(gofmt -l core $cats)"
-    [[ -z "$bad" ]] || { echo "$bad"; echo "run gofmt -w"; exit 1; }
+    [[ -z "$bad" ]] || { echo "$bad"; echo "run just format"; exit 1; }
     for c in $cats; do
         go vet ./core/... "./$c/..."
         go vet -tags dcwrite ./core/... "./$c/..."

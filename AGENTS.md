@@ -101,7 +101,8 @@ credentials, and values stored as Secrets.
 
 - Go 1.27, one Go workspace (`go.work`): `core/` plus one module per category.
 - `just build`, `just test` (both variants), `just test-writes`, `just check-readonly`,
-  `just lint-skills`, `just lint`: each takes an optional category; without one it runs on every
-  category. `just release <category> <version>` signs and tags; never run it unasked.
+  `just format` (`gofmt`), `just lint-skills`, `just lint`: each takes an optional category;
+  without one it runs on every category. `just release <category> <version>` signs and tags;
+  never run it unasked.
 - Tests use fakes only (`httptest`, in-memory MCP transports). No test, script or command reaches
   a live system.
