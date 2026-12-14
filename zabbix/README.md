@@ -66,22 +66,13 @@ call exists.
 1. Create a Zabbix user whose role only reads, and an API token for it.
 2. Save the token in a file with mode 0600, such as `/etc/system-management-skills/zabbix-prod.token`.
 3. Copy `zabbix.example.toml` and set `url` and `api_token_file`.
-4. Add the server to the MCP client. Claude Code, `.mcp.json`:
+4. Install skills and server. Claude Code:
+   `npx -y @system-management-skills/ro@latest install zabbix` (add `--scope user` for every
+   project). Codex, Cursor, other MCP clients and the binary without npm: `../README.md`.
+5. Restart the agent, then ask for `/zabbix-mcp-doctor` or call `health_check`.
 
-```json
-{
-  "mcpServers": {
-    "zabbix": {
-      "command": "/usr/local/bin/zabbix-ro",
-      "args": ["--config", "/etc/system-management-skills/zabbix.toml"]
-    }
-  }
-}
-```
-
-5. Ask the agent for `/zabbix-mcp-doctor` or call `health_check`.
-
-The full variant is the same with `zabbix` instead of `zabbix-ro`.
+The full variant is the same with `zabbix` instead of `zabbix-ro`
+(`npx -y system-management-skills@latest install zabbix`).
 
 Development: `just build zabbix`, `just test zabbix`, `just check-readonly zabbix`,
 `just lint-skills zabbix` (from the repository root).
