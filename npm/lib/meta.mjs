@@ -6,6 +6,26 @@ export const repository = 'https://github.com/monobilisim/system-management-skil
 export const releaseBase = `${repository}/releases/download`;
 export const markerFile = '.system-management-skills.json';
 
+/**
+ * Planned categories (ROADMAP.md). `list` reads their packages by name: npm's search ignores
+ * `scope:`, so the scope search alone finds nothing. A category missing here still shows up when
+ * a registry's search finds it.
+ */
+export const categories = [
+	'zabbix',
+	'active-directory',
+	'microsoft-graph',
+	'linux',
+	'windows-server',
+	'microsoft-iis',
+	'nginx',
+	'caddy',
+	'php',
+	'docker',
+	'kubernetes',
+	'checkpoint'
+];
+
 /** Node platform/arch to the Go os/arch of the release binaries. */
 export const platforms = /** @type {Record<string, [string, string]>} */ ({
 	'linux/x64': ['linux', 'amd64'],

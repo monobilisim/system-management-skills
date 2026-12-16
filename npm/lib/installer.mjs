@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { agents, isOurEntry, serverEntry } from './agents.mjs';
 import { registryUrl } from './fetch.mjs';
 import { parseRelease, scope, shortName, skillsAssetName } from './meta.mjs';
-import { latest, provenanceProblem, searchScope } from './registry.mjs';
+import { latest, provenanceProblem, scopePackages } from './registry.mjs';
 import { cacheRoot, ensureAsset } from './release.mjs';
 import { readMarkers, removeSkills, skillsFromZip, syncSkills, writeOwnSkill } from './skills.mjs';
 import { readZip } from './zip.mjs';
@@ -141,18 +141,23 @@ export async function runInstaller(argv, mode, deps = {}) {
 	switch (o.command) {
 		case 'list': {
 			const have = installed();
-			const rows = [];
-			for (const name of (await searchScope(registry, d.fetch)).filter(mode.lists)) {
-				try {
-					const { manifest } = await latest(registry, name, d.fetch);
-					if (manifest?.systemManagementSkills?.kind !== 'category') continue;
-					const r = parseRelease(manifest);
-					mode.accept(r);
-					rows.push({ package: name, category: r.category, variant: r.variant, latest: r.version, installed: have.get(name) ?? null });
-				} catch (e) {
-					rows.push({ package: name, refused: message(e) });
-				}
-			}
+			const names = (await scopePackages(registry, d.fetch)).filter(mode.lists);
+			const found = await Promise.all(
+				names.map(async (name) => {
+					try {
+						const { manifest } = await latest(registry, name, d.fetch);
+						if (manifest?.systemManagementSkills?.kind !== 'category') return [];
+						const r = parseRelease(manifest);
+						mode.accept(r);
+						return [{ package: name, category: r.category, variant: r.variant, latest: r.version, installed: have.get(name) ?? null }];
+					} catch (e) {
+						// A planned category not published yet.
+						if (/** @type {{ status?: number }} */ (e).status === 404) return [];
+						return [{ package: name, refused: message(e) }];
+					}
+				})
+			);
+			const rows = found.flat();
 			print(rows, () =>
 				rows.length
 					? rows

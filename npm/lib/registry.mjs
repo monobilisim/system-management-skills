@@ -1,11 +1,22 @@
 // @ts-check
-// npm registry reads: scope search, latest version, provenance.
+// npm registry reads: our packages, latest version, provenance.
 
 import { getJson } from './fetch.mjs';
-import { repository, scope } from './meta.mjs';
+import { categories, repository, scope } from './meta.mjs';
+
+/**
+ * Package names of our scope: the planned categories (both variants) and what the registry's
+ * search finds. A failed search leaves the planned ones.
+ * @param {string} registry @param {typeof globalThis.fetch} fetch @returns {Promise<string[]>}
+ */
+export async function scopePackages(registry, fetch) {
+	const planned = categories.flatMap((c) => [`${scope}/${c}`, `${scope}/${c}-ro`]);
+	const found = await searchScope(registry, fetch).catch(() => []);
+	return [...new Set([...planned, ...found])].sort();
+}
 
 /** @param {string} registry @param {typeof globalThis.fetch} fetch @returns {Promise<string[]>} */
-export async function searchScope(registry, fetch) {
+async function searchScope(registry, fetch) {
 	const body = await getJson(`${registry}-/v1/search?text=scope:${scope.slice(1)}&size=250`, fetch);
 	const names = (body?.objects ?? []).map((/** @type {any} */ o) => o?.package?.name);
 	return [...new Set(names.filter((/** @type {unknown} */ n) => typeof n === 'string' && n.startsWith(`${scope}/`)))].sort();

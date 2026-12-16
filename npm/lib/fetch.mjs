@@ -50,6 +50,6 @@ export function registryUrl(env) {
  */
 export async function getJson(url, fetch) {
 	const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(60_000) });
-	if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status} for ${url}`);
+	if (!res.ok) throw Object.assign(new Error(`${new URL(url).host} answered ${res.status} for ${url}`), { status: res.status });
 	return res.json();
 }

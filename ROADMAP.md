@@ -316,9 +316,12 @@ newest `zabbix-ro` release. The launcher then:
 
 ### Discovery: always the latest
 
-- The installer reads the npm registry at run time: scope search
-  (`/-/v1/search?text=scope:system-management-skills`), then each package's `latest` dist-tag.
-  A newly mirrored category shows up without a new installer release.
+- The installer reads the npm registry at run time: both packages of every planned category
+  (`categories` in `npm/lib/meta.mjs`) by name, plus what the scope search
+  (`/-/v1/search?text=scope:system-management-skills`) finds, then each package's `latest`
+  dist-tag. A planned category not published yet (404) is skipped. npmjs.com ignores `scope:`
+  (seen 2026-12-15), so there only the planned list works: a category outside it needs an
+  installer release. A registry whose search honours the scope shows it without one.
 - A package counts only when name and `systemManagementSkills` agree. The read-only entry point
   takes a package only when its name ends in `-ro`, `variant` is `ro`, and its `assets` list
   only `-ro` assets. Anything else is refused and named in the output. No flag changes this.

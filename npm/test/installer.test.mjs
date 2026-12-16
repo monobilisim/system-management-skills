@@ -72,13 +72,16 @@ test('ro install refuses a -ro package naming full assets, and one without our p
 	assert.ok(!Object.keys(b.calls).some((u) => u.startsWith('https://github.com/monobilisim')), 'nothing downloaded');
 });
 
-test('ro list shows only -ro packages', async () => {
+test('ro list shows only published -ro packages, also when the search ignores the scope', async () => {
 	const ro = fakeRelease('ro');
+	const full = fakeRelease('full');
 	const t = deps({
+		// npmjs.com ignores `scope:` and answers with unrelated packages.
 		'https://registry.npmjs.org/-/v1/search?text=scope:system-management-skills&size=250': {
-			objects: [`${scope}/zabbix`, `${scope}/zabbix-ro`, `${scope}/ro`, 'other'].map((name) => ({ package: { name } }))
+			objects: ['posthog-js', 'skills'].map((name) => ({ package: { name } }))
 		},
-		...registryRoutes(ro.manifest)
+		...registryRoutes(ro.manifest),
+		...registryRoutes(full.manifest)
 	});
 	assert.equal(await runInstaller(['list', '--json'], roMode, t.d), 0);
 	assert.deepEqual(JSON.parse(t.out[0]).map((/** @type {any} */ r) => r.package), [`${scope}/zabbix-ro`]);
